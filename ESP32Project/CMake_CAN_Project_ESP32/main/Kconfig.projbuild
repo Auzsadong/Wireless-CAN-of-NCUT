@@ -1,0 +1,258 @@
+menu "Wireless CAN Box P0/P1/P3"
+
+config APP_STATUS_LED_GPIO
+    int "ESP status LED GPIO"
+    range 0 48
+    default 48
+    help
+        GPIO connected to the ESP status LED in the project schematic.
+
+config APP_STATUS_LED_ACTIVE_LEVEL
+    int "ESP status LED active level (0=low, 1=high)"
+    range 0 1
+    default 1
+    help
+        The schematic connects the LED anode to GPIO48 and its cathode through
+        a resistor to ground, so the LED is active high. Confirm illumination
+        on the assembled board.
+
+config APP_READY_GPIO
+    int "ESP_READY GPIO"
+    range 0 48
+    default 9
+
+config APP_READY_ACTIVE_LEVEL
+    int "ESP_READY active level (0=low, 1=high)"
+    range 0 1
+    default 1
+    help
+        ESP_READY is GPIO9, active high, on the validated board wiring.
+
+config APP_P3_ELECTRICAL_VALIDATED
+    bool "Allow P3 SPI startup after physical pin validation"
+    default y
+    help
+        The assembled board wiring has been confirmed. When disabled, SPI2 is not
+        initialized and no SPI transaction task is started. GPIO9 READY stays
+        a high-impedance input regardless of APP_READY_ASSERT_ENABLE.
+
+config APP_READY_ASSERT_ENABLE
+    bool "Assert ESP_READY after SPI transaction is queued"
+    default y
+    help
+        GPIO9 becomes an output only when both this option and
+        APP_P3_ELECTRICAL_VALIDATED are enabled.
+
+config APP_SPI_DUPLEX_DIAGNOSTIC
+    bool "Send deterministic ESP-to-STM records during SPI load test"
+    default n
+    depends on APP_P3_ELECTRICAL_VALIDATED && APP_READY_ASSERT_ENABLE
+
+config APP_SPI_DUPLEX_TARGET_TRANSACTIONS
+    int "Total SPI transactions in duplex diagnostic, including ACK drain"
+    range 3 1000000
+    default 20000
+    depends on APP_SPI_DUPLEX_DIAGNOSTIC
+
+config APP_PROTOCOL_SELFTEST
+    bool "Run SPI Protocol V1 software self-test at boot"
+    default n
+    help
+        Run CRC, fixed-vector, record codec, and session checks without
+        initializing SPI or changing the electrical interlock. Keep disabled
+        in normal firmware builds.
+
+config APP_NOTIFY_GPIO
+    int "STM_NOTIFY input GPIO"
+    range 0 48
+    default 14
+
+config APP_SPI_CS_GPIO
+    int "SPI2 Slave CS GPIO"
+    range 0 48
+    default 10
+
+config APP_SPI_MOSI_GPIO
+    int "SPI2 Slave MOSI GPIO"
+    range 0 48
+    default 11
+
+config APP_SPI_SCLK_GPIO
+    int "SPI2 Slave SCLK GPIO"
+    range 0 48
+    default 12
+
+config APP_SPI_MISO_GPIO
+    int "SPI2 Slave MISO GPIO"
+    range 0 48
+    default 13
+
+config APP_SPI_TRANSACTION_BYTES
+    int "SPI transaction size (bytes)"
+    range 256 4096
+    default 4096
+    help
+        Both ends must use the same fixed transaction size. 4096 bytes carries
+        up to 169 CAN records (32-byte header + 169 x 24 bytes) and is the
+        current throughput baseline; 256 bytes remains available for
+        compatibility/debug. Changing this requires rebuilding both firmwares.
+
+config APP_CARD_DETECT_GPIO
+    int "TF card detect GPIO"
+    range 0 48
+    default 17
+
+config APP_CARD_DETECT_ACTIVE_LEVEL
+    int "Card-detect active level (0=low, 1=high, 2=unknown)"
+    range 0 2
+    default 0
+    help
+        Measured on the board: the socket switch pulls CARD_DETECT low when
+        a card is inserted and the 10 kohm pull-up holds it high when empty.
+
+config APP_SD_POWER_GPIO
+    int "TF power control GPIO"
+    range 0 48
+    default 18
+
+config APP_SD_POWER_ACTIVE_LEVEL
+    int "TF power enable active level (0=low, 1=high)"
+    range 0 1
+    default 1
+    help
+        The schematic drives the TPS22918 active-high ON input and shows a
+        10 kohm pull-down. A high-impedance GPIO therefore leaves SD power off.
+
+config APP_SD_POWER_OUTPUT_ENABLE
+    bool "Drive TF power control GPIO as output"
+    default n
+    help
+        When disabled, the schematic's external pull-down keeps SD power off.
+        When enabled, boot drives the confirmed inactive low level; no SD
+        power cycling is performed.
+
+endmenu
+
+menu "Wireless CAN Box P4 Wi-Fi web monitor"
+
+config APP_WIFI_AP_SSID
+    string "Wi-Fi AP SSID"
+    default "NRT_CANA33"
+    help
+        SSID advertised by the ESP32-S3 soft AP. The generic frame monitor is
+        served at http://192.168.4.1/ after connecting to this SSID.
+
+config APP_WIFI_AP_PASSWORD
+    string "Wi-Fi AP password (empty = open network)"
+    default "NRT20261024"
+    help
+        WPA2-PSK password, 8..63 characters. Leave empty for an open AP.
+
+config APP_WIFI_AP_CHANNEL
+    int "Wi-Fi AP channel"
+    range 1 13
+    default 6
+
+config APP_WIFI_AP_MAX_CLIENTS
+    int "Wi-Fi AP max clients"
+    range 1 4
+    default 4
+
+config APP_WIFI_STA_SSID
+    string "Optional STA SSID for local bench builds"
+    default ""
+    help
+        Development-only fallback used when NVS has no STA credentials.
+        Leave empty in committed defaults; local sdkconfig may set it.
+
+config APP_WIFI_STA_PASSWORD
+    string "Optional STA password for local bench builds"
+    default ""
+
+endmenu
+
+menu "Wireless CAN Box P4.2 SD logger"
+
+config APP_SD_LOG_ENABLE
+    bool "Enable SD card raw CAN logger"
+    default y
+    help
+        Record every 24-byte CanRecordV1 from record_sink to FATFS on the
+        SDMMC 4-bit card. The logger runs in its own task and must never block
+        the SPI consumer.
+
+config APP_SD_BLOCK_KB
+    int "SD block size (KiB)"
+    range 8 64
+    default 32
+    help
+        Records are accumulated into blocks and written with one f_write.
+        Larger blocks improve SD throughput; 32 KiB is the current default.
+
+config APP_SD_BLOCK_COUNT
+    int "Number of SD blocks in the PSRAM pool"
+    range 16 256
+    default 192
+    help
+        192 x 32 KiB = 6 MiB, about 5 s of buffering at 1.2 MB/s. This
+        absorbs the boot mount and file rotation windows.
+
+config APP_SD_FILE_LIMIT_MB
+    int "SD log file rotation size (MiB)"
+    range 16 4096
+    default 1024
+
+config APP_SD_FLUSH_MS
+    int "Flush a partially filled block after this idle time (ms)"
+    range 20 5000
+    default 100
+
+config APP_SD_SYNC_MS
+    int "f_sync interval (ms)"
+    range 200 60000
+    default 1000
+
+config APP_SD_MAX_FREQ_KHZ
+    int "SDMMC clock (kHz)"
+    range 4000 40000
+    default 20000
+    help
+        Start at 20 MHz for bring-up. 40 MHz can be tested after the card,
+        wiring and power are confirmed.
+
+config APP_SD_FORMAT_IF_MOUNT_FAILED
+    bool "Format the card if FATFS mount fails"
+    default n
+    help
+        DESTRUCTIVE. Keep disabled for normal firmware; enable only for a
+        dedicated bench image with a blank/test card.
+
+config APP_SD_LED_GPIO
+    int "SD status LED GPIO"
+    range 0 48
+    default 1
+
+config APP_SD_LED_ACTIVE_LEVEL
+    int "SD status LED active level (0=low, 1=high)"
+    range 0 1
+    default 1
+    help
+        Schematic: GPIO1 drives the SD status LED active high. Blink patterns
+        are 2 Hz idle, 4 Hz read, 10 Hz write, steady on for an SD fault.
+
+config APP_SD_QUOTA_MB
+    int "Test quota override (MiB; 0 = WCAN.CFG / 70%)"
+    range 0 4096
+    default 0
+    help
+        Development only. Non-zero overrides the quota for retention tests;
+        0 uses WCAN.CFG quota_mb or 70% of the card.
+
+config APP_SD_REPAIR_TEST
+    bool "Enable /api/sd/repair_test diagnostic endpoint"
+    default n
+    help
+        Development-only endpoint that creates one malformed .WCN file to
+        verify boot-time power-loss repair. Keep disabled in production.
+
+endmenu

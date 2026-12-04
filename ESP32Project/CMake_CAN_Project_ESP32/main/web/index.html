@@ -1,0 +1,1679 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无线 CAN 通用帧监视</title>
+<style>
+:root{
+  --bg:#0b0f14; --panel:#111823; --panel2:#0e141d; --line:#233041;
+  --text:#d7e0ea; --muted:#8a9bb0; --accent:#38bdf8; --ok:#4ade80;
+  --warn:#fbbf24; --bad:#f87171; --mono:"Cascadia Mono",Consolas,"SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101823,#0b0f14)}
+h1{font-size:18px;margin:0;font-weight:600;letter-spacing:.5px}
+h2{font-size:14px;margin:0 0 8px;font-weight:600;color:#b9c7d8}
+.muted{color:var(--muted);font-size:12px}
+.mono{font-family:var(--mono)}
+.badge{padding:3px 9px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:#0d1622;color:var(--muted)}
+.badge.ok{border-color:#14532d;background:#052e16;color:var(--ok)}
+.badge.bad{border-color:#7f1d1d;background:#2a0b0b;color:var(--bad)}
+main{padding:14px 18px 24px;max-width:1800px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card .label{color:var(--muted);font-size:12px;margin-bottom:4px}
+.card .value{font-family:var(--mono);font-size:20px;font-weight:600;color:#e6edf5}
+.card .unit{color:var(--muted);font-size:11px;margin-left:3px}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.toolbar label{display:flex;align-items:center;gap:5px;color:#c3cfdd;font-size:13px}
+.toolbar input[type=text]{width:260px;background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font-family:var(--mono);font-size:12px}
+.toolbar select{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px}
+button{background:#162335;border:1px solid #2b3f57;color:#dbe7f3;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:13px}
+button:hover{background:#1d3049}
+button.primary{border-color:#0ea5e9;background:#082f49;color:#bae6fd}
+button.danger{border-color:#7f1d1d;background:#2a0b0b;color:#fecaca}
+.spacer{flex:1}
+.layout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.table-wrap{max-height:62vh;overflow:auto;border:1px solid #1a2635;border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:5px 8px;border-bottom:1px solid #1a2635;white-space:nowrap;text-align:left}
+th{position:sticky;top:0;background:#0d1622;color:#9fb2c8;font-weight:600;z-index:1}
+tbody tr:hover{background:#0f1b29}
+td.id{color:#7dd3fc}
+td.data{font-family:var(--mono);color:#c7d4e3}
+td.num{text-align:right;font-family:var(--mono)}
+.empty{color:var(--muted);text-align:center;padding:18px}
+.footer{margin-top:12px;color:var(--muted);font-size:11px;display:flex;flex-wrap:wrap;gap:14px}
+.wifi-panel{margin-bottom:12px}
+.wifi-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.wifi-body{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.wifi-body[hidden]{display:none}
+.wifi-body input{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font-family:var(--mono);font-size:12px;width:190px}
+.sd-panel{margin-top:12px}
+.sd-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sd-head select{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font-family:var(--mono);font-size:12px;max-width:220px}
+.quota{height:9px;background:#0a111a;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:10px 0 8px}
+#sdQuotaBar{height:100%;width:0;background:linear-gradient(90deg,#0ea5e9,#22c55e);transition:width .3s}
+.sd-table{max-height:38vh}
+.sd-actions{display:flex;gap:6px}
+.sd-actions button,.sd-actions a{font-size:12px;padding:3px 8px;border-radius:5px;border:1px solid #2b3f57;background:#162335;color:#dbe7f3;text-decoration:none;cursor:pointer}
+.sd-actions a:hover,.sd-actions button:hover{background:#1d3049}
+.sd-actions button.danger{border-color:#7f1d1d;background:#2a0b0b;color:#fecaca}
+.sd-table th.select,.sd-table td.select{width:34px;text-align:center;padding-left:4px;padding-right:4px}
+.sd-select{width:16px;height:16px;accent-color:#39e0c2;cursor:pointer}
+.sd-select:disabled{cursor:not-allowed;opacity:.35}
+#sdBatchDownload:disabled{opacity:.45;cursor:not-allowed}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal.open{display:flex}
+.modal-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(1000px,100%);max-height:86vh;display:flex;flex-direction:column}
+.modal-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.modal-head h2{margin:0}
+.modal-body{overflow:auto;padding:10px 14px}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line)}
+.preview-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;font-size:12px;color:var(--muted)}
+.preview-filters select,.preview-filters input{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:5px;padding:4px 6px;font-family:var(--mono);font-size:11px}
+.preview-filters input{width:96px}
+.tx-grid{display:grid;grid-template-columns:repeat(4,minmax(110px,1fr));gap:10px 14px;align-items:end;margin-top:10px}
+.tx-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.tx-grid input,.tx-grid select{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font-family:var(--mono);font-size:12px}
+.tx-grid .wide{grid-column:span 2}
+.tx-warning{color:#fbbf24;font-size:12px;margin-top:8px}
+.tx-status{margin-top:10px;font-family:var(--mono);font-size:12px}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tab{border:1px solid #2b3f57;background:#101a26;color:#cbd8e6;border-radius:7px;padding:7px 14px;font-size:13px;cursor:pointer}
+.tab.active{background:#1d4ed8;border-color:#3b82f6;color:#fff}
+.tab-page{display:none}
+.tab-page.active{display:block}
+.preset-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 8px}
+.preset-bar input,.preset-bar select{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font-family:var(--mono);font-size:12px}
+.preset-bar input{width:150px}
+.baud-row{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
+.baud-row label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.baud-row select{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font-family:var(--mono);font-size:12px}
+.id-row{cursor:pointer}
+.id-row:hover td{background:#162335}
+.auth-button{border:1px solid #2b3f57;background:#162335;color:#dbe7f3;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+.auth-button:hover{background:#1d3049}
+.auth-field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;font-size:12px;color:var(--muted)}
+.auth-field input{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:8px;font-family:var(--mono)}
+.auth-error{color:#fca5a5;font-size:12px;min-height:16px}
+.tx-rows{max-height:34vh}
+.tx-rows input,.tx-rows select{background:#0a111a;border:1px solid var(--line);color:var(--text);border-radius:5px;padding:3px 5px;font-family:var(--mono);font-size:11px;width:100%}
+.tx-rows td{padding:3px 5px}
+.tx-rows .tx-remove{border:1px solid #7f1d1d;background:#2a0b0b;color:#fecaca;border-radius:5px;padding:3px 7px;cursor:pointer}
+.tx-rows .tx-send-row{border:1px solid #1d4ed8;background:#172554;color:#dbeafe;border-radius:5px;padding:3px 7px;cursor:pointer}
+@media (max-width:820px){.tx-grid{grid-template-columns:repeat(2,minmax(110px,1fr))}.tx-grid .wide{grid-column:span 2}}
+@media (max-width:1250px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.layout{grid-template-columns:1fr}}
+@media (max-width:640px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:10px}.toolbar input[type=text]{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>无线 CAN 通用帧监视</h1>
+  <span id="status" class="badge">连接中…</span>
+  <span id="jsError" class="badge bad" style="display:none"></span>
+  <span id="device" class="muted mono"></span>
+  <span class="spacer"></span>
+  <button id="authButton" class="auth-button">登录</button>
+  <span class="muted">AP: 192.168.4.1 · <span id="linkUrl" class="mono">ws://192.168.4.1/ws</span></span>
+</header>
+
+<main>
+  <section class="panel wifi-panel">
+    <div class="wifi-head">
+      <h2>网络设置（STA，可选）</h2>
+      <button id="wifiToggle">展开</button>
+      <span class="spacer"></span>
+      <span id="wifiStatus" class="muted mono">读取中…</span>
+    </div>
+    <div id="wifiBody" class="wifi-body" hidden>
+      <label>路由器 SSID <input type="text" id="staSsid" placeholder="例如 MyRouter-2.4G"></label>
+      <label>密码 <input type="password" id="staPass" placeholder="至少 8 位；开放网络留空"></label>
+      <button id="staSave" class="primary">保存并连接</button>
+      <span class="muted">保存后 ESP32 以 STA 加入路由器；本机继续留在原网络，用下方 STA IP 或 wcan.local 打开本页。</span>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="can">CAN 收发</button>
+    <button class="tab" data-tab="sd">SD 卡</button>
+  </nav>
+
+  <div class="tab-page active" data-page="can">
+  <section class="cards">
+    <div class="card"><div class="label">总帧率</div><div class="value"><span id="fpsTotal">0</span><span class="unit">帧/s</span></div></div>
+    <div class="card"><div class="label">CAN1 帧率</div><div class="value"><span id="fpsCh1">0</span><span class="unit">帧/s</span></div></div>
+    <div class="card"><div class="label">CAN2 帧率</div><div class="value"><span id="fpsCh2">0</span><span class="unit">帧/s</span></div></div>
+    <div class="card"><div class="label">本次帧数</div><div class="value" id="totalFrames">0</div></div>
+    <div class="card"><div class="label">网页流丢弃</div><div class="value" id="devDrop">0</div></div>
+    <div class="card"><div class="label">WebSocket 缺口</div><div class="value" id="wsGap">0</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="sd-head">
+      <h2>CAN 波特率</h2>
+      <span class="spacer"></span>
+      <span class="muted" style="font-size:12px">切换会重新初始化该通道并回到 listen-only；不会自动改另一路。切换窗口内到达的帧会丢失，等状态“已生效”后再让发送端开始。</span>
+    </div>
+    <div class="baud-row">
+      <label>CAN1
+        <select id="can1Bitrate">
+          <option value="125000">125 kbit/s</option><option value="250000">250 kbit/s</option>
+          <option value="500000" selected>500 kbit/s</option><option value="1000000">1 Mbit/s</option>
+        </select>
+        <button id="can1Apply">应用</button>
+        <span id="can1State" class="muted">—</span>
+      </label>
+      <label>CAN2
+        <select id="can2Bitrate">
+          <option value="125000">125 kbit/s</option><option value="250000">250 kbit/s</option>
+          <option value="500000" selected>500 kbit/s</option><option value="1000000">1 Mbit/s</option>
+        </select>
+        <button id="can2Apply">应用</button>
+        <span id="can2State" class="muted">—</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <label><input type="checkbox" id="ch1" checked> CAN1</label>
+    <label><input type="checkbox" id="ch2" checked> CAN2</label>
+    <label>类型
+      <select id="frameType">
+        <option value="all">全部</option>
+        <option value="std">标准帧</option>
+        <option value="ext">扩展帧</option>
+        <option value="rtr">仅 RTR</option>
+      </select>
+    </label>
+    <label>ID 过滤
+      <input type="text" id="idFilter" placeholder="如 0x100,0x200-0x2FF，留空为全部">
+    </label>
+    <span class="spacer"></span>
+    <button id="pause" class="primary">暂停显示</button>
+    <button id="clear">清空</button>
+    <button id="csv">导出 CSV</button>
+  </section>
+
+  <section class="layout">
+    <div class="panel">
+      <h2>帧列表 <span class="muted" id="rowInfo"></span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>时间(s)</th><th>通道</th><th>CAN ID</th><th>类型</th><th>DLC</th><th>数据</th><th>该 ID 计数</th>
+          </tr></thead>
+          <tbody id="frameBody"><tr><td colspan="7" class="empty">等待数据…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>ID 分类汇总 <span class="muted" id="idInfo"></span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>通道</th><th>CAN ID</th><th>类型</th><th>帧数</th><th>速率/s</th><th>最后数据</th>
+          </tr></thead>
+          <tbody id="idBody"><tr><td colspan="6" class="empty">等待数据…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <section class="panel sd-panel tab-page" data-page="sd">
+    <div class="sd-head">
+      <h2>SD 卡文件</h2>
+      <select id="sdFolder"><option value="">根目录（旧文件）</option></select>
+      <button id="sdRefresh">刷新</button>
+      <button id="sdBatchDownload">批量下载 ZIP</button>
+      <button id="rtcSync">手动校准 RTC</button>
+      <span class="spacer"></span>
+      <span id="rtcStatus" class="muted">STM32 RTC：--</span>
+      <span id="sdSummary" class="muted">读取中…</span>
+    </div>
+    <div class="quota"><div id="sdQuotaBar"></div></div>
+    <div class="table-wrap sd-table">
+      <table>
+        <thead><tr>
+          <th class="select"><input id="sdSelectAll" class="sd-select" type="checkbox" title="全选可下载文件"></th>
+          <th>文件</th><th>目录</th><th>大小</th><th>记录数</th><th>状态</th><th>操作</th>
+        </tr></thead>
+        <tbody id="sdBody"><tr><td colspan="7" class="empty">等待 SD 卡…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel tab-page active" data-page="can">
+    <div class="sd-head">
+      <h2>CAN 发送</h2>
+      <span class="spacer"></span>
+      <span class="tx-warning">首次发送会把 CAN1/CAN2 从 listen-only 切到 normal，主动参与总线 ACK；确认接线和波特率后再发。</span>
+    </div>
+    <div class="tx-grid">
+      <label>通道
+        <select id="txChannel"><option value="1">CAN1</option><option value="2">CAN2</option></select>
+      </label>
+      <label>CAN ID
+        <input id="txId" value="0x123" spellcheck="false">
+      </label>
+      <label>帧格式
+        <select id="txExt"><option value="0">标准帧</option><option value="1">扩展帧</option></select>
+      </label>
+      <label>DLC
+        <select id="txDlc">
+          <option>0</option><option>1</option><option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option selected>8</option>
+        </select>
+      </label>
+      <label class="wide">数据（hex，空格可省略）
+        <input id="txData" value="11 22 33 44 55 66 77 88" spellcheck="false">
+      </label>
+      <label>远程帧
+        <span><input type="checkbox" id="txRtr"> RTR</span>
+      </label>
+      <label>&nbsp;
+        <button id="txSend">发送</button>
+      </label>
+    </div>
+    <div id="txStatus" class="tx-status muted">未发送</div>
+
+    <h2 style="margin-top:18px">多条发送 / 预设</h2>
+    <div class="preset-bar">
+      <button id="txAddRow">添加一行</button>
+      <button id="txClearRows">清空</button>
+      <input id="presetName" placeholder="预设名称">
+      <button id="presetSave">保存预设</button>
+      <select id="presetSelect"><option value="">选择预设</option></select>
+      <button id="presetLoad">载入</button>
+      <button id="presetDelete">删除</button>
+      <span class="spacer"></span>
+      <button id="txBatchSend" class="primary">一键发送启用帧</button>
+    </div>
+    <div class="table-wrap tx-rows">
+      <table>
+        <thead><tr>
+          <th>启用</th><th>通道</th><th>CAN ID</th><th>格式</th><th>RTR</th><th>DLC</th><th>数据（hex）</th><th></th>
+        </tr></thead>
+        <tbody id="txRowsBody"></tbody>
+      </table>
+    </div>
+    <div id="txBatchStatus" class="tx-status muted">未发送</div>
+  </section>
+
+  <div class="footer">
+    <span>记录格式：24 B CanRecordV1（channel, type, flags, dlc, can_id, timestamp_us, data[8]）</span>
+    <span>批量头：'WD' + version + count + seq</span>
+    <span>网页端只做原始帧监视/分类，不做 BMS 协议解码</span>
+  </div>
+</main>
+
+<div class="modal" id="previewModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>SD 文件预览</h2>
+      <span id="previewInfo" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="previewClose">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="preview-filters">
+        <label>通道
+          <select id="previewCh"><option value="all">全部</option><option value="1">CAN1</option><option value="2">CAN2</option></select>
+        </label>
+        <label>CAN ID
+          <input id="previewId" type="text" placeholder="0x123" autocomplete="off" spellcheck="false">
+        </label>
+        <label>ID 类型
+          <select id="previewType"><option value="all">全部</option><option value="std">标准帧</option><option value="ext">扩展帧</option><option value="rtr">RTR</option></select>
+        </label>
+        <label>DLC
+          <select id="previewDlc"><option value="all">全部</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
+        </label>
+        <button id="previewApply">应用筛选</button>
+        <span id="previewFilterInfo" class="muted"></span>
+      </div>
+      <table>
+        <thead><tr><th>时间(s)</th><th>通道</th><th>CAN ID</th><th>类型</th><th>DLC</th><th>数据</th></tr></thead>
+        <tbody id="previewBody"><tr><td colspan="6" class="empty">—</td></tr></tbody>
+      </table>
+    </div>
+    <div class="modal-foot">
+      <button id="previewPrev">上一页</button>
+      <button id="previewNext">下一页</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="idRecentModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>ID 最近 20 条</h2>
+      <span id="idRecentInfo" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="idRecentClose">关闭</button>
+    </div>
+    <div class="modal-body">
+      <table>
+        <thead><tr><th>时间(s)</th><th>通道</th><th>CAN ID</th><th>类型</th><th>DLC</th><th>数据</th></tr></thead>
+        <tbody id="idRecentBody"><tr><td colspan="6" class="empty">—</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="authModal">
+  <div class="modal-box" style="max-width:420px">
+    <div class="modal-head">
+      <h2 id="authTitle">管理员登录</h2>
+      <span class="spacer"></span>
+      <button id="authClose">关闭</button>
+    </div>
+    <div class="modal-body">
+      <p id="authHint" class="muted">只读浏览无需登录；CAN 发送、删除文件、改时间和 Wi-Fi 设置需要登录。</p>
+      <label class="auth-field">密码
+        <input id="authPassword" type="password" autocomplete="current-password">
+      </label>
+      <label class="auth-field" id="authConfirmWrap" hidden>确认密码
+        <input id="authConfirm" type="password" autocomplete="new-password">
+      </label>
+      <div id="authError" class="auth-error"></div>
+    </div>
+    <div class="modal-foot">
+      <button id="authSubmit" class="primary">登录</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  window.addEventListener("error", (e) => {
+    const el = document.getElementById("jsError");
+    if (el) {
+      el.style.display = "inline-block";
+      el.textContent = "JS 错误: " + (e.message || "unknown");
+    }
+  });
+
+  const MAX_FRAMES = 50000;
+  const MAX_ROWS = 250;
+  const MAX_ID_ROWS = 100;
+  const MAX_IDS = 5000;
+
+  const $ = (id) => document.getElementById(id);
+  const AUTH_TOKEN_KEY = "wcan.authToken";
+  let authToken = sessionStorage.getItem(AUTH_TOKEN_KEY) || "";
+  let authConfigured = false;
+  let authRole = "";
+
+  function authHeaders() {
+    const headers = new Headers();
+    if (authToken) headers.set("Authorization", "Bearer " + authToken);
+    return headers;
+  }
+
+  function authFetch(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (authToken) headers.set("Authorization", "Bearer " + authToken);
+    return fetch(url, {...options, headers}).then((response) => {
+      if (response.status === 401) {
+        clearAuth();
+        showAuthModal();
+        const error = new Error("auth required");
+        error.authRequired = true;
+        throw error;
+      }
+      return response;
+    });
+  }
+
+  function clearAuth() {
+    authToken = "";
+    authRole = "";
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    updateAuthButton();
+  }
+
+  function updateAuthButton() {
+    $("authButton").textContent = authRole ? "退出" : (authConfigured ? "登录" : "设置密码");
+    $("authButton").title = authRole ? "已登录管理员，点击退出" : "只读浏览；发送/删除/改时间需要登录";
+  }
+
+  function showAuthModal() {
+    $("authTitle").textContent = authConfigured ? "管理员登录" : "设置管理密码";
+    $("authHint").textContent = authConfigured
+      ? "只读浏览无需登录；CAN 发送、删除文件、改时间和 Wi-Fi 设置需要管理员密码。"
+      : "首次使用：设置管理员密码。只读浏览无需登录；设置后才能发送/删除/改时间。";
+    $("authConfirmWrap").hidden = authConfigured;
+    $("authSubmit").textContent = authConfigured ? "登录" : "设置密码";
+    $("authError").textContent = "";
+    $("authPassword").value = "";
+    $("authConfirm").value = "";
+    $("authModal").classList.add("open");
+    setTimeout(() => $("authPassword").focus(), 50);
+  }
+
+  function hideAuthModal() {
+    $("authModal").classList.remove("open");
+  }
+
+  function loadAuthStatus() {
+    return fetch("/api/auth/status", {headers: authHeaders(), cache: "no-store"})
+      .then((r) => r.json()).then((d) => {
+        authConfigured = !!d.configured;
+        if (!d.authenticated) {
+          authToken = "";
+          authRole = "";
+          sessionStorage.removeItem(AUTH_TOKEN_KEY);
+        } else {
+          authRole = d.role || "admin";
+        }
+        updateAuthButton();
+      }).catch(() => updateAuthButton());
+  }
+
+  function submitAuth() {
+    const password = $("authPassword").value;
+    if (!password) {
+      $("authError").textContent = "请输入密码";
+      return;
+    }
+    if (!authConfigured && password !== $("authConfirm").value) {
+      $("authError").textContent = "两次密码不一致";
+      return;
+    }
+    if (!authConfigured && password.length < 8) {
+      $("authError").textContent = "密码至少 8 位";
+      return;
+    }
+    const form = new URLSearchParams({password});
+    if (!authConfigured) form.set("confirm", $("authConfirm").value);
+    const endpoint = authConfigured ? "/api/auth/login" : "/api/auth/setup";
+    $("authSubmit").disabled = true;
+    fetch(endpoint, {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: form.toString(),
+    }).then((r) => r.json()).then((d) => {
+      $("authSubmit").disabled = false;
+      if (!d.ok) {
+        $("authError").textContent = d.error || "登录失败";
+        return;
+      }
+      authToken = d.token || "";
+      authRole = d.role || "admin";
+      authConfigured = true;
+      sessionStorage.setItem(AUTH_TOKEN_KEY, authToken);
+      hideAuthModal();
+      updateAuthButton();
+      syncBrowserTime().finally(() => { loadRtcStatus(); loadSdFolders(); });
+    }).catch(() => {
+      $("authSubmit").disabled = false;
+      $("authError").textContent = "请求失败";
+    });
+  }
+  const ring = new Array(MAX_FRAMES);
+  let ringHead = 0;
+  let ringCount = 0;
+  let firstTs = null;
+  let total = 0;
+  let chTotal = [0, 0];
+  let fpsTotal = 0;
+  let fpsCh = [0, 0];
+  let lastRateTime = performance.now();
+  let lastRateTotal = 0;
+  let lastRateCh = [0, 0];
+  let lastSeq = null;
+  let wsGap = 0;
+  let paused = false;
+  let devStats = {dropped: 0, sent: 0, pushed: 0};
+
+  const idMap = new Map();
+  const idFilter = {set: new Set(), ranges: []};
+
+  let channelFilter = [true, true];
+  let typeFilter = "all";
+
+  let ws = null;
+  let reconnectTimer = null;
+
+  function setStatus(state, text) {
+    const el = $("status");
+    el.textContent = text;
+    el.className = "badge " + (state || "");
+  }
+
+  function fmtId(ext, id) {
+    return "0x" + id.toString(16).toUpperCase().padStart(ext ? 8 : 3, "0");
+  }
+
+  function parseIdFilter(text) {
+    idFilter.set.clear();
+    idFilter.ranges.length = 0;
+    const tokens = text.trim().split(/[\s,]+/).filter(Boolean);
+    for (const token of tokens) {
+      const m = token.match(/^(0x[0-9a-f]+|\d+)\s*-\s*(0x[0-9a-f]+|\d+)$/i);
+      if (m) {
+        const base1 = m[1].toLowerCase().startsWith("0x") ? 16 : 10;
+        const base2 = m[2].toLowerCase().startsWith("0x") ? 16 : 10;
+        const a = parseInt(m[1], base1);
+        const b = parseInt(m[2], base2);
+        if (!isNaN(a) && !isNaN(b)) {
+          idFilter.ranges.push([Math.min(a, b), Math.max(a, b)]);
+        }
+      } else {
+        const base = token.toLowerCase().startsWith("0x") ? 16 : 10;
+        const v = parseInt(token, base);
+        if (!isNaN(v)) idFilter.set.add(v);
+      }
+    }
+  }
+
+  function idMatches(id) {
+    if (idFilter.set.size === 0 && idFilter.ranges.length === 0) return true;
+    if (idFilter.set.has(id)) return true;
+    for (const [a, b] of idFilter.ranges) {
+      if (id >= a && id <= b) return true;
+    }
+    return false;
+  }
+
+  function frameMatches(f) {
+    if (!channelFilter[f.ch - 1]) return false;
+    if (typeFilter === "std" && f.ext) return false;
+    if (typeFilter === "ext" && !f.ext) return false;
+    if (typeFilter === "rtr" && !f.rtr) return false;
+    return idMatches(f.id);
+  }
+
+  function addFrame(f) {
+    ring[ringHead] = f;
+    ringHead = (ringHead + 1) % MAX_FRAMES;
+    if (ringCount < MAX_FRAMES) ringCount++;
+
+    const key = f.ch + ":" + (f.ext ? 1 : 0) + ":" + f.id;
+    let entry = idMap.get(key);
+    if (!entry) {
+      if (idMap.size >= MAX_IDS) return;
+      entry = {
+        ch: f.ch, ext: f.ext, id: f.id,
+        count: 0, rate: 0, rateCount: 0, rateTs: performance.now(),
+        lastData: "", lastTs: 0, dlc: 0,
+      };
+      idMap.set(key, entry);
+    }
+    entry.count++;
+    entry.lastData = f.data;
+    entry.lastTs = f.ts;
+    entry.dlc = f.dlc;
+  }
+
+  function handleRecord(dv, off) {
+    const ch = dv.getUint8(off);
+    if (ch !== 1 && ch !== 2) return;
+    const type = dv.getUint8(off + 1);
+    const flags = dv.getUint8(off + 2);
+    const dlc = Math.min(dv.getUint8(off + 3), 8);
+    const id = dv.getUint32(off + 4, true);
+    const lo = dv.getUint32(off + 8, true);
+    const hi = dv.getUint32(off + 12, true);
+    const ts = lo + hi * 4294967296;
+    const ext = type === 1;
+    const rtr = (flags & 1) !== 0;
+
+    let data = "";
+    if (!rtr) {
+      for (let i = 0; i < dlc; i++) {
+        data += dv.getUint8(off + 16 + i).toString(16).toUpperCase().padStart(2, "0");
+      }
+    }
+
+    total++;
+    chTotal[ch - 1]++;
+    if (firstTs === null) firstTs = ts;
+    if (!paused) addFrame({ch, ext, rtr, dlc, id, ts, data});
+  }
+
+  function handleBinary(buf) {
+    if (!(buf instanceof ArrayBuffer) || buf.byteLength < 8) return;
+    const dv = new DataView(buf);
+    if (dv.getUint8(0) !== 0x57 || dv.getUint8(1) !== 0x44) return;
+    const version = dv.getUint8(2);
+    if (version !== 1) return;
+    const count = dv.getUint8(3);
+    const seq = dv.getUint16(4, true);
+    if (lastSeq !== null) {
+      const expected = (lastSeq + 1) & 0xffff;
+      if (seq !== expected) wsGap += (seq - expected) & 0xffff;
+    }
+    lastSeq = seq;
+    const need = 8 + count * 24;
+    if (buf.byteLength < need) return;
+    for (let i = 0; i < count; i++) handleRecord(dv, 8 + i * 24);
+  }
+
+  function handleText(text) {
+    let msg;
+    try { msg = JSON.parse(text); } catch { return; }
+    if (msg.type === "info") {
+      const fw = msg.fw ? "fw " + msg.fw : "";
+      $("device").textContent = `${fw} · record ${msg.record_size}B · ${msg.channels} ch · ${msg.idf || ""}`;
+    } else if (msg.type === "stats") {
+      devStats = msg;
+      $("devDrop").textContent = Number(msg.dropped || 0).toLocaleString();
+    }
+  }
+
+  function connect() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const host = location.host || "192.168.4.1";
+    $("linkUrl").textContent = `ws://${host}/ws`;
+    try { ws = new WebSocket(`ws://${host}/ws`); } catch (e) { scheduleReconnect(); return; }
+    ws.binaryType = "arraybuffer";
+    setStatus("", "连接中…");
+    ws.onopen = () => { setStatus("ok", "已连接"); lastSeq = null; };
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === "string") handleText(ev.data);
+      else handleBinary(ev.data);
+    };
+    ws.onerror = () => setStatus("bad", "连接错误");
+    ws.onclose = () => { setStatus("bad", "已断开"); scheduleReconnect(); };
+  }
+
+  function scheduleReconnect() {
+    if (reconnectTimer) return;
+    reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, 2000);
+  }
+
+  function renderStats() {
+    $("fpsTotal").textContent = fpsTotal.toFixed(0);
+    $("fpsCh1").textContent = fpsCh[0].toFixed(0);
+    $("fpsCh2").textContent = fpsCh[1].toFixed(0);
+    $("totalFrames").textContent = total.toLocaleString();
+    $("devDrop").textContent = Number(devStats.dropped || 0).toLocaleString();
+    $("wsGap").textContent = wsGap.toLocaleString();
+  }
+
+  function updateRates(now) {
+    const dt = now - lastRateTime;
+    if (dt >= 1000) {
+      fpsTotal = (total - lastRateTotal) * 1000 / dt;
+      fpsCh[0] = (chTotal[0] - lastRateCh[0]) * 1000 / dt;
+      fpsCh[1] = (chTotal[1] - lastRateCh[1]) * 1000 / dt;
+      lastRateTotal = total;
+      lastRateCh = [chTotal[0], chTotal[1]];
+      lastRateTime = now;
+
+      for (const entry of idMap.values()) {
+        const edt = now - entry.rateTs;
+        if (edt >= 1000) {
+          entry.rate = (entry.count - entry.rateCount) * 1000 / edt;
+          entry.rateCount = entry.count;
+          entry.rateTs = now;
+        }
+      }
+    }
+  }
+
+  function renderFrames() {
+    if (!ringCount) {
+      $("frameBody").innerHTML = '<tr><td colspan="7" class="empty">等待数据…</td></tr>';
+      $("rowInfo").textContent = "";
+      return;
+    }
+    let html = "";
+    let shown = 0;
+    for (let i = 0; i < ringCount && shown < MAX_ROWS; i++) {
+      const idx = (ringHead - 1 - i + MAX_FRAMES) % MAX_FRAMES;
+      const f = ring[idx];
+      if (!f || !frameMatches(f)) continue;
+      const key = f.ch + ":" + (f.ext ? 1 : 0) + ":" + f.id;
+      const count = idMap.get(key) ? idMap.get(key).count : 0;
+      const t = firstTs === null ? 0 : (f.ts - firstTs) / 1e6;
+      const data = f.rtr ? "RTR" : (f.data.match(/.{1,2}/g) || []).join(" ");
+      html += `<tr><td class="num">${t.toFixed(6)}</td><td>CAN${f.ch}</td>` +
+              `<td class="id">${fmtId(f.ext, f.id)}</td>` +
+              `<td>${f.ext ? "扩展" : "标准"}${f.rtr ? " RTR" : ""}</td>` +
+              `<td class="num">${f.dlc}</td><td class="data">${data}</td>` +
+              `<td class="num">${count.toLocaleString()}</td></tr>`;
+      shown++;
+    }
+    if (!html) html = '<tr><td colspan="7" class="empty">当前过滤条件下无帧</td></tr>';
+    $("frameBody").innerHTML = html;
+    $("rowInfo").textContent = `显示最近 ${shown} 条 / 环形缓冲 ${ringCount.toLocaleString()} 条`;
+  }
+
+  function renderIds() {
+    if (!idMap.size) {
+      $("idBody").innerHTML = '<tr><td colspan="6" class="empty">等待数据…</td></tr>';
+      $("idInfo").textContent = "";
+      return;
+    }
+    const rows = [];
+    for (const entry of idMap.values()) {
+      if (!channelFilter[entry.ch - 1]) continue;
+      if (typeFilter === "std" && entry.ext) continue;
+      if (typeFilter === "ext" && !entry.ext) continue;
+      if (!idMatches(entry.id)) continue;
+      rows.push(entry);
+    }
+    rows.sort((a, b) => b.count - a.count);
+    let html = "";
+    for (const entry of rows.slice(0, MAX_ID_ROWS)) {
+      const t = firstTs === null ? 0 : (entry.lastTs - firstTs) / 1e6;
+      const data = (entry.lastData.match(/.{1,2}/g) || []).join(" ");
+      html += `<tr class="id-row" data-ch="${entry.ch}" data-ext="${entry.ext ? 1 : 0}" data-id="${entry.id}">` +
+              `<td>CAN${entry.ch}</td><td class="id">${fmtId(entry.ext, entry.id)}</td>` +
+              `<td>${entry.ext ? "扩展" : "标准"}</td>` +
+              `<td class="num">${entry.count.toLocaleString()}</td>` +
+              `<td class="num">${entry.rate.toFixed(1)}</td>` +
+              `<td class="data" title="${t.toFixed(6)} s">${data}</td></tr>`;
+    }
+    if (!html) html = '<tr><td colspan="6" class="empty">当前过滤条件下无 ID</td></tr>';
+    $("idBody").innerHTML = html;
+    $("idInfo").textContent = `${rows.length} 个 ID`;
+  }
+
+  function openIdRecent(ch, id, ext) {
+    const matches = [];
+    for (let i = 0; i < ringCount && matches.length < 20; i++) {
+      const idx = (ringHead - 1 - i + MAX_FRAMES) % MAX_FRAMES;
+      const f = ring[idx];
+      if (f && f.ch === ch && f.id === id && !!f.ext === !!ext) matches.push(f);
+    }
+    $("idRecentInfo").textContent = `CAN${ch} · ${fmtId(ext, id)} · ${matches.length} 条`;
+    if (!matches.length) {
+      $("idRecentBody").innerHTML = '<tr><td colspan="6" class="empty">无匹配记录</td></tr>';
+    } else {
+      $("idRecentBody").innerHTML = matches.map((f) => {
+        const t = firstTs === null ? 0 : (f.ts - firstTs) / 1e6;
+        const data = f.rtr ? "RTR" : (f.data.match(/.{1,2}/g) || []).join(" ");
+        return `<tr><td class="num">${t.toFixed(6)}</td><td>CAN${f.ch}</td>` +
+               `<td class="id">${fmtId(f.ext, f.id)}</td>` +
+               `<td>${f.ext ? "扩展" : "标准"}${f.rtr ? " RTR" : ""}</td>` +
+               `<td class="num">${f.dlc}</td><td class="data">${data}</td></tr>`;
+      }).join("");
+    }
+    $("idRecentModal").classList.add("open");
+  }
+
+  let lastTableRender = 0;
+  function render(now) {
+    updateRates(now);
+    renderStats();
+    if (now - lastTableRender >= 200) {
+      lastTableRender = now;
+      renderFrames();
+      renderIds();
+    }
+    requestAnimationFrame(render);
+  }
+
+  function clearAll() {
+    ringHead = 0;
+    ringCount = 0;
+    ring.fill(undefined);
+    idMap.clear();
+    total = 0;
+    chTotal = [0, 0];
+    fpsTotal = 0;
+    fpsCh = [0, 0];
+    lastRateTotal = 0;
+    lastRateCh = [0, 0];
+    lastRateTime = performance.now();
+    firstTs = null;
+    lastSeq = null;
+    wsGap = 0;
+    devStats = {dropped: 0, sent: 0, pushed: 0};
+    renderStats();
+    renderFrames();
+    renderIds();
+  }
+
+  function exportCsv() {
+    if (!ringCount) return;
+    const lines = ["device_time_s,channel,id_hex,type,rtr,dlc,data"];
+    for (let i = 0; i < ringCount; i++) {
+      const idx = (ringHead - ringCount + i + MAX_FRAMES) % MAX_FRAMES;
+      const f = ring[idx];
+      if (!f || !frameMatches(f)) continue;
+      const t = firstTs === null ? 0 : (f.ts - firstTs) / 1e6;
+      lines.push(`${t.toFixed(6)},CAN${f.ch},${fmtId(f.ext, f.id)},${f.ext ? "ext" : "std"},${f.rtr ? 1 : 0},${f.dlc},${f.data}`);
+    }
+    if (lines.length <= 1) return;
+    const blob = new Blob([lines.join("\r\n") + "\r\n"], {type: "text/csv;charset=utf-8"});
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    a.href = URL.createObjectURL(blob);
+    a.download = `wcan_${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  $("ch1").addEventListener("change", (e) => { channelFilter[0] = e.target.checked; });
+  $("ch2").addEventListener("change", (e) => { channelFilter[1] = e.target.checked; });
+  $("frameType").addEventListener("change", (e) => { typeFilter = e.target.value; });
+  $("idFilter").addEventListener("input", (e) => { parseIdFilter(e.target.value); });
+  $("pause").addEventListener("click", () => {
+    paused = !paused;
+    $("pause").textContent = paused ? "继续显示" : "暂停显示";
+    $("pause").className = paused ? "danger" : "primary";
+    setStatus(paused ? "" : "ok", paused ? "已暂停（仅计数）" : "已连接");
+  });
+  $("clear").addEventListener("click", clearAll);
+  $("csv").addEventListener("click", exportCsv);
+
+  function refreshWifi() {
+    authFetch("/api/wifi", {cache: "no-store"}).then((r) => r.json()).then((s) => {
+      let text = `AP ${s.ap_ssid} ${s.ap_ip}`;
+      if (s.sta_configured) {
+        text += ` · STA ${s.sta_ssid} ${s.sta_connected ? s.sta_ip : "连接中…"}`;
+        if (s.sta_connected && s.sta_ip && s.sta_ip !== "0.0.0.0") {
+          text += ` · http://${s.sta_ip}/`;
+        }
+      } else {
+        text += " · STA 未配置（AP-only）";
+      }
+      $("wifiStatus").textContent = text;
+    }).catch(() => { $("wifiStatus").textContent = "网络状态不可用"; });
+  }
+
+  $("wifiToggle").addEventListener("click", () => {
+    const body = $("wifiBody");
+    body.hidden = !body.hidden;
+    $("wifiToggle").textContent = body.hidden ? "展开" : "收起";
+  });
+
+  $("staSave").addEventListener("click", () => {
+    const ssid = $("staSsid").value.trim();
+    const password = $("staPass").value;
+    if (!ssid) { $("wifiStatus").textContent = "请填写路由器 SSID"; return; }
+    $("wifiStatus").textContent = "保存中…";
+    authFetch("/api/wifi", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: new URLSearchParams({ssid, password}).toString(),
+    }).then((r) => r.json()).then((r) => {
+      $("wifiStatus").textContent = r.ok ? "已保存，连接中…" : "保存失败：" + r.error;
+      setTimeout(refreshWifi, 3000);
+    }).catch(() => { $("wifiStatus").textContent = "保存失败"; });
+  });
+
+  let sdFolderValue = "";
+  let sdPreview = {name: "", offset: 0, total: 0, count: 200};
+
+  function fmtBytes(value) {
+    let n = Number(value) || 0;
+    const units = ["B", "KB", "MB", "GB"];
+    let i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return n.toFixed(i === 0 ? 0 : 1) + " " + units[i];
+  }
+
+  function syncBrowserTime(force = false) {
+    const body = new URLSearchParams({
+      epoch: String(Math.floor(Date.now() / 1000)),
+      force: force ? "1" : "0",
+    }).toString();
+    return authFetch("/api/time", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body,
+    }).catch(() => {});
+  }
+
+  function loadRtcStatus() {
+    authFetch("/api/time", {cache: "no-store"}).then((r) => r.json()).then((d) => {
+      const state = d.rtc_valid
+        ? `STM32 RTC：${d.stm32_time}（有效，偏差 ${d.drift_seconds}s）`
+        : `STM32 RTC：未校准（status ${d.rtc_status}）`;
+      $("rtcStatus").textContent = state;
+    }).catch(() => { $("rtcStatus").textContent = "STM32 RTC：不可用"; });
+  }
+
+  function updateSdSummary(d) {
+    if (!d.mounted) {
+      if (!d.card_present) {
+        $("sdSummary").textContent = "未检测到 SD 卡 · 插入后自动挂载（需 FAT32）";
+      } else if (d.fault) {
+        $("sdSummary").textContent = "检测到卡，但挂载失败 · 请检查 FAT32 / 卡片";
+      } else {
+        $("sdSummary").textContent = "检测到 SD 卡，正在挂载…";
+      }
+      $("sdQuotaBar").style.width = "0%";
+      return;
+    }
+    const quota = Number(d.quota_bytes) || 0;
+    const used = Number(d.data_bytes) || 0;
+    const pct = quota ? Math.min(100, used * 100 / quota) : 0;
+    $("sdQuotaBar").style.width = pct.toFixed(1) + "%";
+    $("sdSummary").textContent =
+      `卡 ${d.card_mb} MB · 已用 ${fmtBytes(used)} / 配额 ${fmtBytes(quota)}` +
+      ` (${d.quota_percent}%) · 剩余 ${fmtBytes(d.free_bytes)} · ` +
+      (d.time_valid ? "时间已同步" : "时间未同步") +
+      (d.fault ? " · SD 错误" : "");
+  }
+
+  function loadSdFolders() {
+    fetch("/api/sd/folders", {cache: "no-store"}).then((r) => r.json()).then((d) => {
+      const sel = $("sdFolder");
+      const previous = sdFolderValue || sel.value;
+      if (!d.mounted) {
+        sel.innerHTML = '<option value="">未挂载</option>';
+        sdFolderValue = "";
+        updateSdSummary(d);
+        $("sdBody").innerHTML = d.card_present
+          ? '<tr><td colspan="7" class="empty">SD 卡挂载失败</td></tr>'
+          : '<tr><td colspan="7" class="empty">未检测到 SD 卡</td></tr>';
+        $("sdSelectAll").checked = false;
+        $("sdSelectAll").disabled = true;
+        updateSdBatchState();
+        return;
+      }
+      const current = d.current && d.current.includes("/") ? d.current.split("/")[0] : "";
+      let html = "";
+      (d.folders || []).forEach((f) => {
+        const label = f.name ? `${f.name} (${f.files})` : `根目录（旧文件） (${f.files})`;
+        html += `<option value="${f.name}">${label}</option>`;
+      });
+      if (!html) html = '<option value="">根目录（旧文件）</option>';
+      sel.innerHTML = html;
+      let want = previous;
+      if (![...sel.options].some((o) => o.value === want)) {
+        want = current || (sel.options[0] ? sel.options[0].value : "");
+      }
+      sel.value = want;
+      sdFolderValue = want;
+      updateSdSummary(d);
+      loadSdFiles(sdFolderValue);
+    }).catch(() => {
+      $("sdSummary").textContent = "SD 状态不可用";
+    });
+  }
+
+  function loadSdFiles(folder) {
+    fetch(`/api/sd/files?folder=${encodeURIComponent(folder)}`, {cache: "no-store"})
+      .then((r) => r.json()).then((d) => {
+        const files = d.files || [];
+        let html = "";
+        for (const f of files) {
+          const base = f.name.includes("/") ? f.name.split("/").pop() : f.name;
+          const state = f.active
+            ? '<span class="badge ok">写入中</span>'
+            : '<span class="badge">已关闭</span>';
+          const checkbox = `<input class="sd-select" type="checkbox" data-name="${f.name}"` +
+            (f.active ? ' disabled title="正在写入的文件不可批量下载"' : "") + ">";
+          const actions =
+            `<a href="/api/sd/download?name=${encodeURIComponent(f.name)}">下载</a>` +
+            `<button data-preview="${f.name}">预览</button>` +
+            (f.active ? "" : `<button class="danger" data-delete="${f.name}">删除</button>`);
+          html += `<tr><td class="select">${checkbox}</td><td class="mono">${base}</td>` +
+                  `<td class="mono">${f.folder || "根目录"}</td>` +
+                  `<td class="num">${fmtBytes(f.size)}</td>` +
+                  `<td class="num">${Number(f.records).toLocaleString()}</td>` +
+                  `<td>${state}</td><td><div class="sd-actions">${actions}</div></td></tr>`;
+        }
+        if (!html) html = '<tr><td colspan="7" class="empty">该目录没有 .WCN 文件</td></tr>';
+        $("sdBody").innerHTML = html;
+        $("sdSelectAll").checked = false;
+        $("sdSelectAll").disabled = files.length === 0;
+        updateSdBatchState();
+      }).catch(() => {
+        $("sdBody").innerHTML = '<tr><td colspan="7" class="empty">文件列表读取失败</td></tr>';
+        $("sdSelectAll").checked = false;
+        $("sdSelectAll").disabled = true;
+        updateSdBatchState();
+      });
+  }
+
+  function selectedSdFiles() {
+    return [...document.querySelectorAll("#sdBody .sd-select:checked")]
+      .map((checkbox) => checkbox.dataset.name)
+      .filter(Boolean);
+  }
+
+  function updateSdBatchState() {
+    const button = $("sdBatchDownload");
+    if (!button) return;
+    const count = selectedSdFiles().length;
+    button.disabled = count === 0;
+    button.textContent = count ? `批量下载 ZIP (${count})` : "批量下载 ZIP";
+    const selectAll = $("sdSelectAll");
+    if (selectAll && !selectAll.disabled) {
+      const boxes = [...document.querySelectorAll("#sdBody .sd-select:not(:disabled)")];
+      selectAll.checked = boxes.length > 0 && boxes.every((box) => box.checked);
+    }
+  }
+
+  function downloadSdBatch() {
+    const names = selectedSdFiles();
+    if (!names.length) return;
+    if (names.length > 128) {
+      alert("一次最多打包 128 个文件，请减少选择。");
+      return;
+    }
+    const iframeName = "sdBatchDownloadTarget";
+    let iframe = document.querySelector(`iframe[name="${iframeName}"]`);
+    if (!iframe) {
+      iframe = document.createElement("iframe");
+      iframe.name = iframeName;
+      iframe.style.display = "none";
+      document.body.appendChild(iframe);
+    }
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/api/sd/download_batch";
+    form.target = iframeName;
+    form.style.display = "none";
+    for (const name of names) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "name";
+      input.value = name;
+      form.appendChild(input);
+    }
+    document.body.appendChild(form);
+    form.submit();
+    setTimeout(() => form.remove(), 2000);
+    $("sdSummary").textContent = `已提交 ${names.length} 个文件，正在生成 ZIP…`;
+  }
+
+  function deleteSdFile(name) {
+    if (!confirm(`确定删除 ${name}？此操作不可恢复。`)) return;
+    authFetch("/api/sd/delete", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: new URLSearchParams({name}).toString(),
+    }).then((r) => r.json()).then((r) => {
+      if (!r.ok) alert("删除失败：" + (r.error || "unknown"));
+      loadSdFolders();
+    }).catch(() => alert("删除失败"));
+  }
+
+  function renderPreview() {
+    const p = sdPreview;
+    const all = p.records || [];
+    const filterCh = $("previewCh").value;
+    const filterType = $("previewType").value;
+    const filterDlc = $("previewDlc").value;
+    const idText = $("previewId").value.trim();
+    let filterId = null;
+    if (idText) {
+      filterId = parseCanId(idText);
+      if (!Number.isFinite(filterId)) {
+        $("previewFilterInfo").textContent = "CAN ID 格式错误";
+        $("previewBody").innerHTML = '<tr><td colspan="6" class="empty">请输入 0x 十六进制或十进制 ID</td></tr>';
+        return;
+      }
+    }
+    const rows = all.filter((r) => {
+      if (filterCh !== "all" && String(r.ch) !== filterCh) return false;
+      if (filterId !== null && Number(r.id) !== filterId) return false;
+      if (filterType === "std" && r.ext) return false;
+      if (filterType === "ext" && !r.ext) return false;
+      if (filterType === "rtr" && !r.rtr) return false;
+      if (filterDlc !== "all" && String(r.dlc) !== filterDlc) return false;
+      return true;
+    });
+    $("previewInfo").textContent =
+      `${p.name} · 第 ${p.offset + 1}-${Math.min(p.offset + p.count, p.total)} / ${p.total}`;
+    $("previewFilterInfo").textContent = `筛选 ${rows.length}/${all.length} 条（当前页）`;
+    if (!rows.length) {
+      $("previewBody").innerHTML = '<tr><td colspan="6" class="empty">当前筛选无记录</td></tr>';
+      return;
+    }
+    const first = rows[0].ts;
+    let html = "";
+    for (const r of rows) {
+      const id = "0x" + Number(r.id).toString(16).toUpperCase().padStart(r.ext ? 8 : 3, "0");
+      const data = String(r.data || "").match(/.{1,2}/g)?.join(" ") || "";
+      const t = ((Number(r.ts) - Number(first)) / 1e6).toFixed(6);
+      html += `<tr><td class="num">${t}</td><td>CAN${r.ch}</td>` +
+              `<td class="id">${id}</td><td>${r.ext ? "扩展" : "标准"}${r.rtr ? " RTR" : ""}</td>` +
+              `<td class="num">${r.dlc}</td><td class="data">${data}</td></tr>`;
+    }
+    $("previewBody").innerHTML = html;
+  }
+
+  function loadPreview() {
+    const p = sdPreview;
+    fetch(`/api/sd/preview?name=${encodeURIComponent(p.name)}&offset=${p.offset}&count=${p.count}`,
+          {cache: "no-store"})
+      .then((r) => r.json()).then((d) => {
+        p.total = Number(d.total) || 0;
+        p.records = d.records || [];
+        renderPreview();
+      }).catch(() => {
+        $("previewBody").innerHTML = '<tr><td colspan="6" class="empty">预览失败</td></tr>';
+      });
+  }
+
+  function openPreview(name) {
+    sdPreview = {name, offset: 0, total: 0, count: 200, records: []};
+    $("previewModal").classList.add("open");
+    loadPreview();
+  }
+
+  function parseCanId(text) {
+    const value = String(text || "").trim();
+    if (!value) return NaN;
+    const base = value.toLowerCase().startsWith("0x") ? 16 : 10;
+    const parsed = parseInt(value, base);
+    return Number.isFinite(parsed) ? parsed : NaN;
+  }
+
+  function parseCanData(text) {
+    const clean = String(text || "").replace(/[\s:\-]/g, "");
+    if (!clean) return [];
+    if (!/^[0-9a-fA-F]+$/.test(clean) || (clean.length % 2) !== 0) {
+      throw new Error("数据必须是偶数个 hex 字符");
+    }
+    const bytes = [];
+    for (let i = 0; i < clean.length; i += 2) {
+      bytes.push(parseInt(clean.slice(i, i + 2), 16));
+    }
+    return bytes;
+  }
+
+  function renderTxStatus(text, bad = false, target = "txStatus") {
+    const el = $(target);
+    el.textContent = text;
+    el.style.color = bad ? "#fca5a5" : "#9fb3c8";
+  }
+
+  function pollCanTx(token, attempt = 0, target = "txStatus") {
+    fetch(`/api/can/tx?token=${token}`, {cache: "no-store"}).then((r) => r.json()).then((d) => {
+      if (!d.valid) {
+        if (attempt < 6) {
+          setTimeout(() => pollCanTx(token, attempt + 1, target), 700);
+        } else {
+          renderTxStatus("未收到 STM32 发送确认（可能命令丢失）", true, target);
+        }
+        return;
+      }
+      if (d.status === 3 && attempt < 6) {
+        renderTxStatus("已入队，等待总线 ACK…", false, target);
+        setTimeout(() => pollCanTx(token, attempt + 1, target), 700);
+        return;
+      }
+      const map = {
+        0: "总线 ACK 已确认",
+        1: "发送失败（无 ACK 或总线错误）",
+        2: "发送邮箱忙，稍后重试",
+        3: "已入队，等待总线 ACK…",
+        4: "等待总线 ACK 超时",
+      };
+      renderTxStatus(`token ${d.token} · ${map[d.status] || ("状态 " + d.status)}`,
+                     d.status === 1 || d.status === 2 || d.status === 4, target);
+    }).catch(() => {
+      if (attempt < 6) {
+        setTimeout(() => pollCanTx(token, attempt + 1, target), 700);
+      } else {
+        renderTxStatus("发送状态查询失败", true, target);
+      }
+    });
+  }
+
+  const TX_PRESET_KEY = "wcan.canPresets";
+
+  function getPresets() {
+    try {
+      const value = JSON.parse(localStorage.getItem(TX_PRESET_KEY) || "[]");
+      return Array.isArray(value) ? value : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function refreshPresetSelect(selected = "") {
+    const select = $("presetSelect");
+    const presets = getPresets();
+    select.innerHTML = '<option value="">选择预设</option>' +
+      presets.map((p) => `<option value="${p.name}">${p.name}</option>`).join("");
+    if (selected && presets.some((p) => p.name === selected)) select.value = selected;
+  }
+
+  function addTxRow(row = {}) {
+    const tr = document.createElement("tr");
+    tr.className = "tx-row";
+    tr.innerHTML = `
+      <td><input type="checkbox" class="tx-en" ${row.enabled !== false ? "checked" : ""}></td>
+      <td><select class="tx-ch"><option value="1">CAN1</option><option value="2">CAN2</option></select></td>
+      <td><input class="tx-id" spellcheck="false"></td>
+      <td><select class="tx-ext"><option value="0">标准</option><option value="1">扩展</option></select></td>
+      <td><input type="checkbox" class="tx-rtr"></td>
+      <td><select class="tx-dlc">${[0,1,2,3,4,5,6,7,8].map((n) => `<option value="${n}">${n}</option>`).join("")}</select></td>
+      <td><input class="tx-data" spellcheck="false"></td>
+      <td><button class="tx-send-row">发送</button> <button class="tx-remove">删除</button></td>`;
+    $("txRowsBody").appendChild(tr);
+    tr.querySelector(".tx-ch").value = String(row.channel || 1);
+    tr.querySelector(".tx-id").value = String(row.id || "0x123");
+    tr.querySelector(".tx-ext").value = String(row.ext ? 1 : 0);
+    tr.querySelector(".tx-dlc").value = String(row.dlc ?? 8);
+    tr.querySelector(".tx-data").value = String(row.data || "");
+    const rtr = tr.querySelector(".tx-rtr");
+    rtr.checked = !!row.rtr;
+    const dataInput = tr.querySelector(".tx-data");
+    dataInput.disabled = rtr.checked;
+    rtr.addEventListener("change", () => {
+      dataInput.disabled = rtr.checked;
+      if (rtr.checked) dataInput.value = "";
+    });
+    tr.querySelector(".tx-remove").addEventListener("click", () => {
+      tr.remove();
+      if (!$("txRowsBody").children.length) addTxRow();
+    });
+    tr.querySelector(".tx-send-row").addEventListener("click", () => sendSingleRow(tr));
+  }
+
+  function readTxRow(tr) {
+    const id = parseCanId(tr.querySelector(".tx-id").value);
+    const ext = Number(tr.querySelector(".tx-ext").value) === 1;
+    const rtr = tr.querySelector(".tx-rtr").checked;
+    const dlc = Number(tr.querySelector(".tx-dlc").value);
+    if (!Number.isFinite(id) || (!ext && (id < 0 || id > 0x7ff)) ||
+        (ext && (id < 0 || id > 0x1fffffff))) {
+      throw new Error("CAN ID 超出范围");
+    }
+    const bytes = rtr ? [] : parseCanData(tr.querySelector(".tx-data").value);
+    if (bytes.length > dlc) throw new Error(`数据长度超过 DLC ${dlc}`);
+    return {
+      enabled: tr.querySelector(".tx-en").checked,
+      channel: Number(tr.querySelector(".tx-ch").value),
+      id: "0x" + id.toString(16),
+      ext, rtr, dlc,
+      data: bytes.map((b) => b.toString(16).padStart(2, "0")).join(""),
+    };
+  }
+
+  function sendSingleRow(tr) {
+    let row;
+    try {
+      row = readTxRow(tr);
+    } catch (err) {
+      $("txBatchStatus").textContent = err.message;
+      return;
+    }
+    if (!confirm(`确认向 CAN${row.channel} 发送 ${row.id} DLC=${row.dlc}？`)) return;
+    const body = new URLSearchParams({
+      channel: String(row.channel), id: row.id, ext: row.ext ? "1" : "0",
+      rtr: row.rtr ? "1" : "0", dlc: String(row.dlc), data: row.data, confirm: "1",
+    }).toString();
+    $("txBatchStatus").textContent = `发送 ${row.id}…`;
+    authFetch("/api/can/tx", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body,
+    }).then((r) => r.json()).then((d) => {
+      if (!d.ok) {
+        $("txBatchStatus").textContent = "发送失败：" + (d.error || "unknown");
+        return;
+      }
+      $("txBatchStatus").textContent = `已入队 token ${d.token}，等待 STM32…`;
+      pollCanTx(d.token, 0, "txBatchStatus");
+    }).catch(() => { $("txBatchStatus").textContent = "发送请求失败"; });
+  }
+
+  function collectTxRows(onlyEnabled = true) {
+    const rows = [];
+    document.querySelectorAll("#txRowsBody .tx-row").forEach((tr) => {
+      const row = readTxRow(tr);
+      if (!onlyEnabled || row.enabled) rows.push(row);
+    });
+    return rows;
+  }
+
+  function renderTxRows(rows) {
+    $("txRowsBody").innerHTML = "";
+    rows.forEach((row) => addTxRow(row));
+    if (!$("txRowsBody").children.length) addTxRow();
+  }
+
+  function savePreset() {
+    let name = $("presetName").value.trim();
+    if (!name) name = prompt("预设名称");
+    if (!name) return;
+    let rows;
+    try {
+      rows = collectTxRows(false);
+    } catch (err) {
+      renderTxStatus("预设保存失败：" + err.message, true);
+      return;
+    }
+    const presets = getPresets().filter((p) => p.name !== name);
+    presets.push({name, rows});
+    localStorage.setItem(TX_PRESET_KEY, JSON.stringify(presets));
+    $("presetName").value = name;
+    refreshPresetSelect(name);
+    renderTxStatus(`预设“${name}”已保存（${rows.length} 行）`);
+  }
+
+  function pollBatch(tokens) {
+    const usable = tokens.filter((t) => t);
+    if (!usable.length) return;
+    setTimeout(() => {
+      Promise.all(usable.map((token) =>
+        fetch(`/api/can/tx?token=${token}`, {cache: "no-store"}).then((r) => r.json()).catch(() => null)
+      )).then((results) => {
+        const counts = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0};
+        results.forEach((d) => {
+          if (d && d.valid && counts[d.status] !== undefined) counts[d.status]++;
+        });
+        const acked = counts[0];
+        $("txBatchStatus").textContent =
+          `批量 ${usable.length} 帧：总线 ACK ${acked}，等待 ${counts[3]}，` +
+          `失败 ${counts[1] + counts[4]}，邮箱忙 ${counts[2]}`;
+      });
+    }, 1400);
+  }
+
+  function sendBatch() {
+    let rows;
+    try {
+      rows = collectTxRows(true);
+    } catch (err) {
+      $("txBatchStatus").textContent = err.message;
+      return;
+    }
+    if (!rows.length) {
+      $("txBatchStatus").textContent = "没有启用的帧";
+      return;
+    }
+    if (rows.length > 32) {
+      $("txBatchStatus").textContent = "一次最多 32 帧";
+      return;
+    }
+    if (!confirm(`确认发送 ${rows.length} 帧？\n首次发送会把 CAN1/CAN2 切到 normal 模式。`)) return;
+    const body = new URLSearchParams({confirm: "1", count: String(rows.length)});
+    rows.forEach((row, i) => {
+      body.set(`f${i}`, [row.channel, row.id, row.ext ? 1 : 0, row.rtr ? 1 : 0,
+                         row.dlc, row.data].join("|"));
+    });
+    $("txBatchStatus").textContent = `发送 ${rows.length} 帧…`;
+    authFetch("/api/can/tx/batch", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: body.toString(),
+    }).then((r) => r.json()).then((d) => {
+      if (!d.ok && d.accepted === 0) {
+        $("txBatchStatus").textContent = "批量发送失败：" + (d.error || "unknown");
+        return;
+      }
+      $("txBatchStatus").textContent =
+        `已入队 ${d.accepted}/${d.count} 帧，等待 STM32 状态…`;
+      pollBatch(d.tokens || []);
+    }).catch(() => { $("txBatchStatus").textContent = "批量发送请求失败"; });
+  }
+
+  function activateTab(name) {
+    document.querySelectorAll(".tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === name);
+    });
+    document.querySelectorAll(".tab-page").forEach((p) => {
+      p.classList.toggle("active", p.dataset.page === name);
+    });
+    localStorage.setItem("wcan.tab", name);
+    if (name === "sd") loadSdFolders();
+  }
+
+  document.querySelectorAll(".tab").forEach((button) => {
+    button.addEventListener("click", () => activateTab(button.dataset.tab));
+  });
+  function configStateText(ch, d) {
+    if (!d.valid) return "默认 500k，未下发";
+    if (d.status === 3) return "切换中…";
+    if (d.status === 0) return `${d.bitrate / 1000} kbit/s · 已生效`;
+    return `${d.bitrate / 1000} kbit/s · 失败`;
+  }
+
+  function loadCanConfig() {
+    authFetch("/api/can/config", {cache: "no-store"}).then((r) => r.json()).then((d) => {
+      for (const ch of [1, 2]) {
+        const item = d[`can${ch}`];
+        if (!item) continue;
+        const select = $(`can${ch}Bitrate`);
+        if ([125000, 250000, 500000, 1000000].includes(Number(item.bitrate))) {
+          select.value = String(item.bitrate);
+        }
+        $(`can${ch}State`).textContent = configStateText(ch, item);
+      }
+    }).catch(() => {});
+  }
+
+  function applyCanBitrate(ch) {
+    const bitrate = Number($(`can${ch}Bitrate`).value);
+    if (!confirm(`确认把 CAN${ch} 切到 ${bitrate / 1000} kbit/s？\n会重新初始化该通道并回到 listen-only。`)) return;
+    $(`can${ch}State`).textContent = "切换中…";
+    authFetch("/api/can/config", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: new URLSearchParams({channel: String(ch), bitrate: String(bitrate), confirm: "1"}).toString(),
+    }).then((r) => r.json()).then((d) => {
+      if (!d.ok) {
+        $(`can${ch}State`).textContent = "切换失败：" + (d.error || "unknown");
+        return;
+      }
+      setTimeout(loadCanConfig, 1200);
+    }).catch(() => { $(`can${ch}State`).textContent = "切换请求失败"; });
+  }
+
+  $("can1Apply").addEventListener("click", () => applyCanBitrate(1));
+  $("can2Apply").addEventListener("click", () => applyCanBitrate(2));
+
+  addTxRow({channel: 1, id: "0x123", dlc: 8, data: "1122334455667788"});
+  addTxRow({channel: 1, id: "0x456", dlc: 4, data: "a1b2c3d4"});
+  refreshPresetSelect();
+  loadCanConfig();
+
+  $("txAddRow").addEventListener("click", () => addTxRow({channel: 1, id: "0x123", dlc: 8, data: ""}));
+  $("txClearRows").addEventListener("click", () => renderTxRows([]));
+  $("presetSave").addEventListener("click", savePreset);
+  $("presetLoad").addEventListener("click", () => {
+    const preset = getPresets().find((p) => p.name === $("presetSelect").value);
+    if (!preset) return;
+    renderTxRows(preset.rows || []);
+    $("presetName").value = preset.name;
+    $("txBatchStatus").textContent = `已载入预设“${preset.name}”`;
+  });
+  $("presetDelete").addEventListener("click", () => {
+    const name = $("presetSelect").value;
+    if (!name || !confirm(`删除预设“${name}”？`)) return;
+    localStorage.setItem(TX_PRESET_KEY, JSON.stringify(getPresets().filter((p) => p.name !== name)));
+    refreshPresetSelect();
+  });
+  $("txBatchSend").addEventListener("click", sendBatch);
+
+  activateTab(localStorage.getItem("wcan.tab") === "sd" ? "sd" : "can");
+
+  $("txRtr").addEventListener("change", (e) => {
+    $("txData").disabled = e.target.checked;
+    if (e.target.checked) $("txData").value = "";
+  });
+
+  $("txSend").addEventListener("click", () => {
+    if (!authRole) {
+      renderTxStatus("发送需要管理员登录", true);
+      showAuthModal();
+      return;
+    }
+    const channel = Number($("txChannel").value);
+    const id = parseCanId($("txId").value);
+    const ext = Number($("txExt").value) === 1;
+    const rtr = $("txRtr").checked;
+    const dlc = Number($("txDlc").value);
+    if (!Number.isFinite(id) || (!ext && (id < 0 || id > 0x7ff)) || (ext && (id < 0 || id > 0x1fffffff))) {
+      renderTxStatus("CAN ID 超出范围", true);
+      return;
+    }
+    let data = [];
+    try {
+      data = rtr ? [] : parseCanData($("txData").value);
+    } catch (err) {
+      renderTxStatus(err.message, true);
+      return;
+    }
+    if (data.length > dlc) {
+      renderTxStatus(`数据长度 ${data.length} 超过 DLC ${dlc}`, true);
+      return;
+    }
+    if (!confirm(`确认向 CAN${channel} 发送 ID=0x${id.toString(16).toUpperCase()} DLC=${dlc}？\n首次发送会把两路 CAN 切到 normal 模式并参与总线 ACK。`)) {
+      return;
+    }
+    renderTxStatus("发送中…");
+    const body = new URLSearchParams({
+      channel: String(channel),
+      id: "0x" + id.toString(16),
+      ext: ext ? "1" : "0",
+      rtr: rtr ? "1" : "0",
+      dlc: String(dlc),
+      data: data.map((b) => b.toString(16).padStart(2, "0")).join(""),
+      confirm: "1",
+    }).toString();
+    authFetch("/api/can/tx", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body,
+    }).then((r) => r.json()).then((d) => {
+      if (!d.ok) {
+        renderTxStatus("发送失败：" + (d.error || "unknown"), true);
+        return;
+      }
+      renderTxStatus(`已入队，token ${d.token}，等待总线 ACK…`);
+      pollCanTx(d.token, 0);
+    }).catch((err) => {
+      renderTxStatus(err && err.authRequired
+        ? "登录已失效，请重新登录"
+        : "发送请求失败", true);
+    });
+  });
+
+  $("sdRefresh").addEventListener("click", loadSdFolders);
+  $("sdBatchDownload").addEventListener("click", downloadSdBatch);
+  $("sdSelectAll").addEventListener("change", (e) => {
+    document.querySelectorAll("#sdBody .sd-select:not(:disabled)").forEach((box) => {
+      box.checked = e.target.checked;
+    });
+    updateSdBatchState();
+  });
+  $("rtcSync").addEventListener("click", () => {
+    $("rtcStatus").textContent = "STM32 RTC：校准中…";
+    syncBrowserTime(true).then(() => {
+      setTimeout(() => { loadRtcStatus(); loadSdFolders(); }, 1600);
+    });
+  });
+  $("sdFolder").addEventListener("change", (e) => {
+    sdFolderValue = e.target.value;
+    loadSdFiles(sdFolderValue);
+  });
+  $("sdBody").addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    if (button.dataset.preview) openPreview(button.dataset.preview);
+    if (button.dataset.delete) deleteSdFile(button.dataset.delete);
+  });
+  $("sdBody").addEventListener("change", (e) => {
+    if (e.target.classList.contains("sd-select")) updateSdBatchState();
+  });
+  $("authButton").addEventListener("click", () => {
+    if (authRole) {
+      authFetch("/api/auth/logout", {method: "POST"}).finally(() => {
+        clearAuth();
+        hideAuthModal();
+      });
+    } else {
+      showAuthModal();
+    }
+  });
+  $("authSubmit").addEventListener("click", submitAuth);
+  $("authClose").addEventListener("click", hideAuthModal);
+  $("authModal").addEventListener("click", (e) => {
+    if (e.target === $("authModal")) hideAuthModal();
+  });
+  $("authPassword").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitAuth();
+  });
+  $("authConfirm").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitAuth();
+  });
+
+  $("previewClose").addEventListener("click", () => $("previewModal").classList.remove("open"));
+  $("previewModal").addEventListener("click", (e) => {
+    if (e.target === $("previewModal")) $("previewModal").classList.remove("open");
+  });
+  let idPress = null;
+  $("idBody").addEventListener("pointerdown", (e) => {
+    const row = e.target.closest("tr.id-row");
+    if (!row) return;
+    idPress = {
+      ch: Number(row.dataset.ch),
+      id: Number(row.dataset.id),
+      ext: row.dataset.ext === "1",
+      x: e.clientX,
+      y: e.clientY,
+    };
+  });
+  window.addEventListener("pointerup", (e) => {
+    if (!idPress) return;
+    const dx = e.clientX - idPress.x;
+    const dy = e.clientY - idPress.y;
+    const press = idPress;
+    idPress = null;
+    if (dx * dx + dy * dy <= 100) {
+      openIdRecent(press.ch, press.id, press.ext);
+    }
+  });
+  window.addEventListener("pointercancel", () => { idPress = null; });
+  $("idRecentClose").addEventListener("click", () => $("idRecentModal").classList.remove("open"));
+  $("idRecentModal").addEventListener("click", (e) => {
+    if (e.target === $("idRecentModal")) $("idRecentModal").classList.remove("open");
+  });
+  $("previewApply").addEventListener("click", renderPreview);
+  ["previewCh", "previewType", "previewDlc"].forEach((id) => {
+    $(id).addEventListener("change", renderPreview);
+  });
+  $("previewId").addEventListener("input", renderPreview);
+  $("previewId").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") renderPreview();
+  });
+  $("previewPrev").addEventListener("click", () => {
+    sdPreview.offset = Math.max(0, sdPreview.offset - sdPreview.count);
+    loadPreview();
+  });
+  $("previewNext").addEventListener("click", () => {
+    if (sdPreview.offset + sdPreview.count < sdPreview.total) {
+      sdPreview.offset += sdPreview.count;
+      loadPreview();
+    }
+  });
+
+  connect();
+  setInterval(() => render(performance.now()), 100);
+  try { parseIdFilter(""); } catch (e) { /* keep WS alive */ }
+  try { refreshWifi(); } catch (e) { /* keep WS alive */ }
+  setInterval(() => { try { refreshWifi(); } catch (e) { /* ignore */ } }, 5000);
+  setInterval(() => {
+    if (!document.hidden &&
+        document.querySelector('.tab-page[data-page="sd"]').classList.contains('active')) {
+      loadSdFolders();
+    }
+  }, 3000);
+  loadAuthStatus().finally(() => {
+    updateAuthButton();
+    if (authToken) {
+      syncBrowserTime().finally(() => { loadRtcStatus(); loadSdFolders(); });
+    } else {
+      loadRtcStatus();
+      loadSdFolders();
+    }
+  });
+  setInterval(loadRtcStatus, 60000);
+})();
+</script>
+</body>
+</html>

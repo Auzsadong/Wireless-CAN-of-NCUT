@@ -1,0 +1,39 @@
+# Local IDE and editor state
+.idea/
+.vscode/
+*.iml
+
+# Firmware build outputs
+**/build/
+**/cmake-build-*/
+**/managed_components/
+**/sdkconfig.old
+ESP32Project/tmp/
+
+# Generated binaries, maps, logs and temporary files
+*.elf
+*.bin
+*.hex
+*.map
+*.o
+*.obj
+*.log
+*.tmp
+*.bak
+
+# Python local state
+__pycache__/
+*.pyc
+.venv/
+
+# Large raw measurements belong outside Git; keep reports and summaries.
+*.pcap
+*.pcapng
+*.blf
+
+# Flutter mobile app local state
+MobileApp/wcan_mobile/.dart_tool/
+MobileApp/wcan_mobile/.flutter-plugins*
+MobileApp/wcan_mobile/android/.gradle/
+MobileApp/wcan_mobile/android/local.properties
+*.apk

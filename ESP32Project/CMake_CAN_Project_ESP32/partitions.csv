@@ -1,0 +1,5 @@
+# Wireless CAN Box P4: 16 MB flash, 2 MB factory app (Wi-Fi + HTTP + WebSocket + web UI).
+# Name,     Type, SubType, Offset,   Size,     Flags
+nvs,        data, nvs,     0x9000,   0x6000,
+phy_init,   data, phy,     0xf000,   0x1000,
+factory,    app,  factory, 0x10000,  0x200000,

@@ -1,0 +1,26 @@
+name: wcan_mobile
+description: WCAN dual-channel wireless CAN monitor for Android.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  web_socket_channel: ^3.0.3
+  http: ^1.4.0
+  archive: ^4.0.7
+  path_provider: ^2.1.5
+  shared_preferences: ^2.5.3
+  share_plus: ^11.0.0
+  intl: ^0.20.2
+
+flutter:
+  uses-material-design: true
