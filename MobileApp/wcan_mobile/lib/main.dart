@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'battery.dart';
+import 'board_api.dart';
 import 'curve_page.dart';
 import 'dashboard.dart';
+import 'debug_page.dart';
 import 'history_page.dart';
-import 'raw_page.dart';
 import 'settings.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -25,6 +26,7 @@ class WcanApp extends StatefulWidget {
 class _WcanAppState extends State<WcanApp> {
   final store = SignalStore();
   late AppSettings settings;
+  late BoardApi boardApi;
   WcanTransport? transport;
   bool ready = false;
   int tab = 0;
@@ -43,6 +45,7 @@ class _WcanAppState extends State<WcanApp> {
 
   Future<void> _load() async {
     settings = await AppSettings.load();
+    boardApi = BoardApi(settings.httpBase);
     transport = WcanTransport(store, settings, onChanged: () => revision.value++);
     if (mounted) setState(() => ready = true);
     // Do not block the UI on an unreachable default host. The app is usable
@@ -67,6 +70,7 @@ class _WcanAppState extends State<WcanApp> {
     if (result == null) return;
     await result.save();
     setState(() => settings = result);
+    boardApi.updateBase(settings.httpBase);
     transport?.dispose();
     transport = WcanTransport(store, settings, onChanged: () => revision.value++);
     transport!.connect();
@@ -83,10 +87,10 @@ class _WcanAppState extends State<WcanApp> {
     }
     final pages = [
       DashboardPage(store: store, settings: settings, revision: revision, controller: dashboardScroll),
-      BatteryPage(store: store, settings: settings, revision: revision, controller: batteryScroll),
+      BatteryPage(store: store, settings: settings, revision: revision, controller: batteryScroll, api: boardApi),
       CurvePage(store: store, settings: settings),
       HistoryPage(key: ValueKey(settings.host), settings: settings),
-      RawPage(store: store),
+      DebugPage(store: store, api: boardApi),
     ];
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -98,7 +102,7 @@ class _WcanAppState extends State<WcanApp> {
           title: const Row(children: [
             Text('WCAN', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
             SizedBox(width: 8),
-            Text('无线 CAN 监控台', style: TextStyle(fontSize: 13, color: WcanColors.muted)),
+            Text('V2.0', style: TextStyle(fontSize: 12, color: WcanColors.accent)),
           ]),
           actions: [
             ValueListenableBuilder<int>(
@@ -118,6 +122,18 @@ class _WcanAppState extends State<WcanApp> {
                   const SizedBox(width: 4),
                 ]);
               },
+            ),
+            ListenableBuilder(
+              listenable: boardApi,
+              builder: (_, __) => IconButton(
+                tooltip: boardApi.loggedIn ? '已登录管理员' : '管理员登录',
+                onPressed: () => showAuthDialog(navigatorKey.currentContext!, boardApi),
+                icon: Icon(
+                  boardApi.loggedIn ? Icons.lock_open : Icons.lock_outline,
+                  size: 20,
+                  color: boardApi.loggedIn ? WcanColors.accent : WcanColors.muted,
+                ),
+              ),
             ),
             IconButton(onPressed: _openSettings, icon: const Icon(Icons.settings, size: 20)),
             IconButton(onPressed: () => transport?.reconnect(), icon: const Icon(Icons.refresh, size: 20)),
@@ -140,7 +156,7 @@ class _WcanAppState extends State<WcanApp> {
             NavigationDestination(icon: Icon(Icons.battery_charging_full), label: '电池'),
             NavigationDestination(icon: Icon(Icons.show_chart), label: '曲线'),
             NavigationDestination(icon: Icon(Icons.history), label: '历史'),
-            NavigationDestination(icon: Icon(Icons.table_rows), label: '报文'),
+            NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: '调试'),
           ],
         ),
       ),

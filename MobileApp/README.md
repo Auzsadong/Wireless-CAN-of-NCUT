@@ -1,6 +1,6 @@
-# WCAN Monitor Android (V1.0)
+# WCAN Monitor Android (V2.0)
 
-Flutter Android 客户端，功能对齐 PC_upper 的五个页面：整车、电池、实时曲线、历史回放、原始报文/诊断，并包含设置和充电控制。
+Flutter Android 客户端，底部 5 个页面：整车、电池、实时曲线、历史回放、**调试**（覆盖原报文监视 + 单 ID 监视 + 全部网页端 CAN 盒调试功能），并包含统一管理员鉴权与充电控制。
 
 ## 安装包
 

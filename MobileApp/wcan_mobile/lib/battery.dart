@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
-import 'charge_api.dart';
+import 'board_api.dart';
 import 'dashboard.dart';
 import 'settings.dart';
 import 'store.dart';
@@ -12,7 +12,8 @@ class BatteryPage extends StatelessWidget {
   final AppSettings settings;
   final ValueListenable<int> revision;
   final ScrollController? controller;
-  const BatteryPage({super.key, required this.store, required this.settings, required this.revision, this.controller});
+  final BoardApi api;
+  const BatteryPage({super.key, required this.store, required this.settings, required this.revision, this.controller, required this.api});
 
   double? get pack => store.number(settings.can2Bus, 0x005, 'BMS汇总 HV4');
   double? get current => store.number(settings.can2Bus, 0x005, 'BMS汇总电流');
@@ -80,7 +81,7 @@ class BatteryPage extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: () => showDialog(
               context: context,
-              builder: (_) => ChargeDialog(settings: settings),
+              builder: (_) => ChargeDialog(settings: settings, api: api),
             ),
             icon: const Icon(Icons.power_settings_new, size: 17),
             label: const Text('充电控制'),
@@ -194,16 +195,25 @@ class BatteryPage extends StatelessWidget {
 
 class ChargeDialog extends StatefulWidget {
   final AppSettings settings;
-  const ChargeDialog({super.key, required this.settings});
+  final BoardApi api;
+  const ChargeDialog({super.key, required this.settings, required this.api});
   @override
   State<ChargeDialog> createState() => _ChargeDialogState();
 }
 
 class _ChargeDialogState extends State<ChargeDialog> {
   final password = TextEditingController();
-  late final api = ChargeApi(widget.settings.httpBase);
+  late final api = widget.api;
   String status = '输入 ESP32 管理员密码';
   bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (api.loggedIn) {
+      status = '管理员已登录，可直接发送充电控制';
+    }
+  }
 
   Future<void> run(bool on) async {
     setState(() => busy = true);
